@@ -1,9 +1,9 @@
-name: Generate 11 Nepali Comedy Character Images
+name: Generate 12 Nepali Comedy Character Images
 on:
   workflow_dispatch:
     inputs:
       character:
-        description: Generate all 11 or one character ID
+        description: Generate all 12 or one character ID
         required: true
         type: string
         default: all
@@ -38,6 +38,7 @@ jobs:
           GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
           GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
           GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          GEMINI_KEYS: ${{ secrets.GEMINI_KEYS }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL || 'gemini-nano-banana-2.1' }}
         run: |
