@@ -94,6 +94,7 @@ def main() -> None:
             "Create a clean master identity reference, not a poster."
             + "\n\nAVOID: " + character["negative_prompt"]
         )
+        print(f"[{index}/{len(characters)}] GENERATING: {character_id} ({character['name_ne']})", flush=True)
         last_error = None
         for key_name, key_value in api_keys:
             try:
