@@ -40,7 +40,7 @@ jobs:
           GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
           GEMINI_KEYS: ${{ secrets.GEMINI_KEYS }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL || 'gemini-nano-banana-2.1' }}
+          GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image' }}
         run: |
           ARGS=(--character "${{ inputs.character }}" --image-size "${{ inputs.image_size }}")
           if [ "${{ inputs.force }}" = "true" ]; then ARGS+=(--force); fi
@@ -54,7 +54,7 @@ jobs:
           git push
       - uses: actions/upload-artifact@v4
         with:
-          name: nepali-comedy-11-character-images-${{ github.run_id }}
+          name: nepali-comedy-12-character-images-${{ github.run_id }}
           path: studio/characters/generated/
           if-no-files-found: error
           retention-days: 90
