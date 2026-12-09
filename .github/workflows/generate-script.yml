@@ -1,9 +1,6 @@
 name: Generate Nepali comedy script
 
 on:
-  schedule:
-    # 18:00 Nepal Time (UTC+05:45) every Saturday.
-    - cron: "15 12 * * 6"
   workflow_dispatch:
 
 permissions:
