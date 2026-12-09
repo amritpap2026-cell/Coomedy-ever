@@ -2,26 +2,29 @@
 
 ## Implemented
 
-- Persistent never-ending serial memory in `studio/series_state.json`: episode number, story day, recap, current situation, character state, ongoing arcs, unresolved threads, running gags and recent premises.
-- Episode generator reads the previous series state and requires Gemini to return a complete continuity update; it refuses to package an episode if that update is missing.
-- GitHub Actions is configured to commit the updated series state after a successful generation so the next run continues from the previous episode.
+- Canonical character bible with ten recurring adults across five pairings and two recurring children: **12 permanent characters total**.
+- Stable character IDs, visual identity, wardrobe options, personality, mannerisms, Nepali voice descriptions, reference-image prompts and negative prompts.
+- Nepali dialogue policy: Devanagari, natural spoken Nepali, light character-appropriate English code-switching, stable voice profiles and no silent voice substitution.
+- Five selectable character pairings.
+- Short (30–50 seconds, 9:16) and long (1–2 minutes, 16:9) episode formats.
+- Gemini-generated episode JSON/Markdown with shot prompts, speaker-labelled dialogue, subtitle cues, audio notes and a thumbnail prompt.
+- Nepali calendar/patro lookup with safe fallback when the calendar API is unavailable.
+- Persistent series memory in `studio/series_state.json`: episode number, story day, recap, current situation, character state, ongoing arcs, unresolved threads, running gags and recent premises.
+- Main episode workflow commits continuity only after successful generation and uploads downloadable artifacts.
+- Character-image workflow now reads all 12 characters from the canonical character bible and accepts the bundled `GEMINI_KEYS` secret.
 
-- Short (30–50 seconds, 9:16) and long (1–2 minutes, 16:9) choices.
-- Five selectable Nepali character pairings.
-- Legacy ten-adult profiles in `studio/characters/character_profiles.json` remain for compatibility with the original five-pairing episode generator; they are not the final 11-person cast.
-- Stable character IDs, appearance, signature clothing, personality, mannerisms, Nepali voice descriptions, reference-image prompts and negative prompts.
-- Episode generation loads the selected permanent profiles and includes their identity and image-prompt data in each episode JSON.
-- Gemini-generated shot prompts, speaker-labelled dialogue, subtitle cues, audio notes, thumbnail prompt and metadata.
-- Pair-specific thumbnail prompt package: only the selected two characters appear as the heroes, with their locked identities and selected outfits, fixed AI Mountain Comedy Studio branding, episode-specific Nepali headline, relationship label and incrementing episode badge.
-- Downloadable GitHub Actions artifacts.
+## Not yet implemented or verified
 
-## Not yet implemented
+1. Generate and review/approve one master reference image for each of the 12 characters.
+2. Generate and approve seven-outfit sheets and pose/expression sheets from each approved master image.
+3. Select a Nepali-capable TTS provider, test pronunciation and lock real provider/model/voice IDs per character. The current voice descriptions are design requirements, not configured voice IDs.
+4. Generate consistent character video/avatar shots.
+5. Generate speaker-specific lip-sync from each character's own audio.
+6. Assemble video with FFmpeg, subtitles, ambience, music and SFX.
+7. Run automated audio/video/subtitle checks and export a verified MP4.
 
-1. Run the new Nano Banana workflow and review/approve the 11 generated master reference images. The code is added, but no images exist until the workflow completes successfully.
-2. Separate Nepali TTS audio files for both speakers.
-3. Consistent avatar video generation per shot.
-4. Speaker-specific lip-sync using each character's own audio.
-5. FFmpeg assembly, subtitles, ambience, SFX and MP4 export.
-6. Automated video/audio/subtitle quality checks.
+## Important boundaries
 
-GitHub Actions orchestrates services; it does not itself generate realistic talking-avatar footage. The remaining stages need external APIs or self-hosted models and may cost money. Store credentials only as Actions secrets. Never report an MP4 as ready until it is rendered and checked.
+GitHub Actions is the orchestrator. It does not by itself generate realistic talking-avatar footage, Nepali TTS or lip-sync. Those stages require external APIs or self-hosted models and may incur costs. Never report an MP4 as ready until it has been rendered and checked.
+
+The older `scripts/generate_script.py` workflow is a legacy standalone script generator. Use **Build Nepali Comedy Episode** as the canonical continuity-aware episode workflow.
