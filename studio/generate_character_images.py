@@ -78,7 +78,7 @@ def main() -> None:
 
     for index, character in enumerate(characters, start=1):
         character_id = character["character_id"]
-        target = OUT_DIR / f"{safe_id(character_id)}.png"
+        target = OUT_DIR / f"{safe_id(character_id)}.jpg"
         if target.exists() and not args.force:
             print(f"[{index}/{len(characters)}] SKIP existing: {target.name}")
             manifest["images"].append({"character_id": character_id, "name_ne": character["name_ne"], "file": target.name, "status": "existing"})
@@ -103,7 +103,7 @@ def main() -> None:
                     input=prompt,
                     response_format={
                         "type": "image",
-                        "mime_type": "image/png",
+                        "mime_type": "image/jpeg",
                         "aspect_ratio": args.aspect_ratio,
                         "image_size": args.image_size,
                     },
@@ -113,8 +113,8 @@ def main() -> None:
                 if not image_data:
                     raise RuntimeError("Nano Banana returned no output_image data.")
                 image_bytes = base64.b64decode(image_data)
-                if not image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
-                    raise RuntimeError("Returned image is not a valid PNG.")
+                if not image_bytes.startswith(b"\xff\xd8\xff"):
+                    raise RuntimeError("Returned image is not a valid JPEG.")
                 target.write_bytes(image_bytes)
                 manifest["images"].append({"character_id": character_id, "name_ne": character["name_ne"], "file": target.name, "status": "generated", "bytes": len(image_bytes), "key_slot": key_name})
                 print(f"[{index}/{len(characters)}] GENERATED: {target.name} using {key_name} ({len(image_bytes)} bytes)")
