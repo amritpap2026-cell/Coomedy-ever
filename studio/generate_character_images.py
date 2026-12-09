@@ -52,7 +52,7 @@ def main() -> None:
     if not api_keys:
         sys.exit("No usable Gemini key found. Add one Repository secret named GEMINI_KEYS with lines GEMINI_API_KEY_1=YOUR_KEY (optionally _2 through _20).")
 
-    model = os.getenv("GEMINI_IMAGE_MODEL", "gemini-nano-banana-2.1").strip()
+    model = os.getenv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image").strip()
     profiles = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
     characters = []
     for pairing_id, pairing in profiles.get("pairings", {}).items():
