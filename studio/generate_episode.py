@@ -338,7 +338,7 @@ def main():
     if legacy_key and legacy_key.isascii() and all(33 <= ord(ch) <= 126 for ch in legacy_key):
         api_keys.append(("GEMINI_API_KEY", legacy_key))
     if not api_keys:
-        sys.exit("No usable Gemini key found. Add GEMINI_API_KEY_1 through GEMINI_API_KEY_20 as Repository secrets.")
+        sys.exit("No usable Gemini key found. Add one Repository secret named GEMINI_KEYS with numbered lines GEMINI_API_KEY_1=YOUR_KEY (or use individually named GEMINI_API_KEY_1 through _20 secrets).")
     # Free-tier-only model order. Do not silently switch to paid-only models.
     free_models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
     requested_model = os.getenv("GEMINI_MODEL", "").strip()
