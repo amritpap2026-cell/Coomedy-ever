@@ -1,28 +1,41 @@
 # AI Mountain Comedy Studio
 
-This directory contains the Nepali comedy episode workflow. The original Saturday script generator and its workflow are preserved.
+This is the production repository for the Nepali AI comedy series. The canonical character bible is `studio/characters/character_profiles.json`: ten recurring adults across five pairings plus two recurring children (आरव and आरोही), for **12 permanent characters** total.
 
-## Recurring characters
+## Current production workflow
 
-The permanent character bible lives at `studio/characters/character_profiles.json`. It defines ten original recurring characters across five pairings:
+Use **Build Nepali Comedy Episode** in GitHub Actions for script/episode packages:
+- Short: 30–50 seconds, vertical 9:16.
+- Long: 1–2 minutes, horizontal 16:9.
+- Five pairings: mother–son, father–daughter, husband–wife, brother–sister and two friends.
+- Outputs include episode JSON/Markdown, shot prompts, dialogue/subtitle cues, audio notes and a thumbnail prompt.
+- The workflow updates `studio/series_state.json` only after a successful episode generation.
 
-- आमा–छोरा: सुशीला आमा and रोहन
-- बुबा–छोरी: हरिप्रसाद and इशा
-- श्रीमान्–श्रीमती: विकास and मीना
-- दाजु–बहिनी: समीर दाजु and प्रकृति
-- दुई साथी: निश्चल and उज्ज्वल
+### Gemini key setup
 
-Each profile stores a stable character ID, visual identity, signature wardrobe, personality, mannerisms, Nepali voice description, reference-image prompt and negative prompt. The episode generator now loads these profiles and includes the selected pair's identity details and reference prompts in the generated episode package.
+Create one GitHub **Repository secret** named `GEMINI_KEYS`. Its value is multiline text, for example:
 
-## Generate an episode
+```text
+GEMINI_API_KEY_1=YOUR_REAL_AI_STUDIO_KEY
+GEMINI_API_KEY_2=YOUR_SECOND_REAL_AI_STUDIO_KEY
+```
 
-Run the GitHub Actions workflow **Build Nepali Comedy Episode** manually. Choose short or long, select a pairing, and optionally provide a topic. Add `GEMINI_API_KEY` as a repository Actions secret first.
+Add only real Google AI Studio Gemini API keys. Do not paste keys into source files, issues, or chat. The episode and character-image workflows also retain backward compatibility with older individually named key secrets.
 
-- Short: 30–50 seconds, vertical 9:16
-- Long: 1–2 minutes, horizontal 16:9
+## Character reference images
 
-The artifact contains the episode JSON, dialogue Markdown and a pair-specific `thumbnail_prompt.txt`. The thumbnail prompt uses the selected two characters only, their approved identities and episode outfits, a consistent AI Mountain Comedy Studio brand layout, a Nepali headline and an incrementing episode badge. It is a prompt package only: an actual thumbnail image file is not generated yet. The artifact also does not yet contain generated character image files or a rendered MP4.
+Use **Generate 12 Nepali Comedy Character Images** to generate one clean master portrait per permanent character. The generator now reads the canonical character bible directly, rather than the older incomplete `cast_11.json` list. It validates that exactly 12 unique profiles are present and saves images under `studio/characters/generated/`.
 
-## Next production stages
+For best visual consistency, generate one character at a time first, review and approve the face, then use that approved image as the reference for wardrobe and pose sheets. The prompt guide is in [GEMINI-REFERENCE-PROMPTS.md](characters/GEMINI-REFERENCE-PROMPTS.md).
 
-Generate and save reference images from the profile prompts, then integrate consistent avatar video, separate Nepali TTS voices, speaker-specific lip-sync and final FFmpeg rendering. These stages require a suitable external API or self-hosted model; costs and free tiers depend on the provider.
+## Not yet a finished MP4 pipeline
+
+The episode workflow currently creates a production package, **not a rendered video**. The following stages still need to be integrated and tested:
+1. Approved reference images for all 12 characters.
+2. A Nepali-capable TTS provider and fixed tested voice IDs per character.
+3. Character animation/video generation.
+4. Speaker-specific lip-sync.
+5. FFmpeg assembly, subtitles, music, ambience and sound effects.
+6. Automated media quality checks and final MP4 export.
+
+GitHub Actions orchestrates the work; it does not itself provide realistic avatar video, TTS or lip-sync. Provider free tiers and costs vary. Never report an MP4 as ready until it has been rendered and checked.
