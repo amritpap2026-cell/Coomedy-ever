@@ -26,26 +26,13 @@ permissions:
 jobs:
   generate:
     name: Generate ${{ matrix.character }}
-    if: ${{ inputs.character == 'all' || inputs.character == matrix.character }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       max-parallel: 1
       matrix:
-        character:
-          - ama_sushila_01
-          - chhoro_rohan_01
-          - buba_hari_01
-          - chhori_isha_01
-          - shreeman_bikash_01
-          - shreemati_mina_01
-          - daju_samir_01
-          - bahini_prakriti_01
-          - sathi_nischal_01
-          - sathi_ujjwal_01
-          - child_son_aarav_01
-          - child_daughter_aarohi_01
+        character: ${{ fromJSON(inputs.character == 'all' && '["ama_sushila_01","chhoro_rohan_01","buba_hari_01","chhori_isha_01","shreeman_bikash_01","shreemati_mina_01","daju_samir_01","bahini_prakriti_01","sathi_nischal_01","sathi_ujjwal_01","child_son_aarav_01","child_daughter_aarohi_01"]' || format('["{0}"]', inputs.character)) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -86,12 +73,12 @@ jobs:
           ref: ${{ github.ref }}
           fetch-depth: 0
       - name: Collect every successful character image
+        continue-on-error: true
         uses: actions/download-artifact@v4
         with:
           pattern: character-image-*-${{ github.run_id }}
           path: studio/characters/generated
           merge-multiple: true
-          if-no-artifact-found: ignore
       - name: Build the combined character gallery and manifest
         env:
           GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image' }}
