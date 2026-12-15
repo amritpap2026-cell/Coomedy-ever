@@ -142,7 +142,7 @@ jobs:
               "images": available
           }
           (output / "manifest.json").write_text(
-              json.dumps(manifest, ensure_ascii=False, indent=2) + "\\n",
+              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
               encoding="utf-8"
           )
 
@@ -161,7 +161,7 @@ jobs:
                   f"Character ID: `{item['character_id']}`",
                   ""
               ])
-          (output / "GALLERY.md").write_text("\\n".join(lines), encoding="utf-8")
+          (output / "GALLERY.md").write_text("\n".join(lines), encoding="utf-8")
           print(f"Prepared gallery with {len(available)} available portrait(s).")
           PY
       - name: Commit and push all completed portraits
