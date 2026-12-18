@@ -141,13 +141,13 @@ def main() -> int:
             break
 
     if not script:
-        print("All configured free-tier Gemini model/key attempts failed.\\n" + "\\n".join(failures), file=sys.stderr)
+        print("All configured free-tier Gemini model/key attempts failed.\n" + "\n".join(failures), file=sys.stderr)
         return 1
 
     timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d-%H%M%S-utc")
     output_path = Path("output") / f"{timestamp}-nepali-comedy-script.md"
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(f"# Nepali Comedy Script\\n\\n{script}\\n", encoding="utf-8")
+    output_path.write_text(f"# Nepali Comedy Script\n\n{script}\n", encoding="utf-8")
     print(f"Generated script: {output_path}")
     return 0
 
