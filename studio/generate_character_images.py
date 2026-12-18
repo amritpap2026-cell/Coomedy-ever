@@ -148,7 +148,7 @@ def main() -> None:
                     if not image_data:
                         raise RuntimeError("Gemini returned no inline image data.")
                     image_bytes = base64.b64decode(image_data)
-                    if not image_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+                    if not image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
                         raise RuntimeError("Gemini response was not a valid PNG image.")
                     target.write_bytes(image_bytes)
                     manifest["images"].append({
