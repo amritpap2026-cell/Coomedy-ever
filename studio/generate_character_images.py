@@ -97,11 +97,12 @@ def main() -> None:
         print(f"[{index}/{len(characters)}] GENERATING: {character_id} ({character['name_ne']})", flush=True)
         last_error = None
         generated = False
+        network_timeouts = 0
         endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {
-                "responseModalities": ["IMAGE"],
+                "responseModalities": ["TEXT", "IMAGE"],
                 "imageConfig": {
                     "aspectRatio": args.aspect_ratio,
                     "imageSize": args.image_size,
@@ -121,7 +122,7 @@ def main() -> None:
                             "Content-Type": "application/json",
                         },
                         json=payload,
-                        timeout=(20, 240),
+                        timeout=(15, 180),
                     )
                     if response.status_code >= 400:
                         try:
@@ -166,6 +167,10 @@ def main() -> None:
                 except requests.RequestException as exc:
                     last_error = exc
                     print(f"{key_name} network attempt {attempt} failed for {character_id}: {type(exc).__name__}: {exc}", file=sys.stderr)
+                    network_timeouts += 1
+                    if network_timeouts >= 2:
+                        print("Stopping after two network timeouts to avoid a stalled Actions job.", file=sys.stderr)
+                        break
                     if attempt < 2:
                         time.sleep(10 * attempt)
                 except (ValueError, RuntimeError) as exc:
@@ -174,7 +179,7 @@ def main() -> None:
                     break
             if generated:
                 break
-            if last_error and ("HTTP 400" in str(last_error) or "HTTP 404" in str(last_error) or "HTTP 429" in str(last_error) or "quota" in str(last_error).lower()):
+            if network_timeouts >= 2 or (last_error and ("HTTP 400" in str(last_error) or "HTTP 404" in str(last_error) or "HTTP 429" in str(last_error) or "quota" in str(last_error).lower())):
                 break
 
         if not generated:
