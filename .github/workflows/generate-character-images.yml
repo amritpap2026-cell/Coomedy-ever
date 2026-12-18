@@ -27,7 +27,7 @@ jobs:
   generate:
     name: Generate ${{ matrix.character }}
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -39,7 +39,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install Google Gen AI SDK
-        run: pip install --upgrade google-genai
+        run: pip install --upgrade requests
       - name: Generate this character's master portrait
         env:
           GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_1 }}
@@ -58,7 +58,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: character-image-${{ matrix.character }}-${{ github.run_id }}
-          path: studio/characters/generated/${{ matrix.character }}.jpg
+          path: studio/characters/generated/${{ matrix.character }}.png
           if-no-files-found: error
           retention-days: 90
 
@@ -108,7 +108,7 @@ jobs:
           available = []
           for character in characters:
               character_id = character["character_id"]
-              filename = f"{character_id}.jpg"
+              filename = f"{character_id}.png"
               image_path = output / filename
               if image_path.is_file() and image_path.stat().st_size > 3:
                   available.append({
