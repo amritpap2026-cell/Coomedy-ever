@@ -75,30 +75,81 @@ def generate_script(api_key: str, model: str) -> str:
     return text
 
 
+def load_api_keys() -> list[tuple[str, str]]:
+    keys: list[tuple[str, str]] = []
+    seen: set[str] = set()
+
+    def add(name: str, raw: str) -> None:
+        value = "".join(raw.split())
+        if not value or value in seen:
+            return
+        if not value.isascii() or any(ord(ch) < 33 or ord(ch) > 126 for ch in value):
+            print(f"Skipping {name}: invalid whitespace or characters in key.", file=sys.stderr)
+            return
+        seen.add(value)
+        keys.append((name, value))
+
+    for line_number, line in enumerate(os.environ.get("GEMINI_KEYS", "").splitlines(), 1):
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        name, _, value = line.partition("=")
+        name = name.strip()
+        if name.startswith("GEMINI_API_KEY_") and name.removeprefix("GEMINI_API_KEY_").isdigit():
+            slot = int(name.removeprefix("GEMINI_API_KEY_"))
+            if 1 <= slot <= 20:
+                add(name, value)
+            else:
+                print(f"Skipping out-of-range key entry on GEMINI_KEYS line {line_number}.", file=sys.stderr)
+
+    for index in range(1, 21):
+        add(f"GEMINI_API_KEY_{index}", os.environ.get(f"GEMINI_API_KEY_{index}", ""))
+    add("GEMINI_API_KEY", os.environ.get("GEMINI_API_KEY", ""))
+    return keys
+
+
 def main() -> int:
-    api_key = os.environ.get("GEMINI_API_KEY", "").strip()
-    if not api_key:
-        print("GEMINI_API_KEY is required. Add it as a GitHub Actions secret.", file=sys.stderr)
+    api_keys = load_api_keys()
+    if not api_keys:
+        print("No usable Gemini key found. Add the multiline GEMINI_KEYS repository secret.", file=sys.stderr)
         return 1
 
-    model = os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip()
-    if not model:
-        print("GEMINI_MODEL cannot be empty.", file=sys.stderr)
-        return 1
+    free_models = ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+    requested_model = os.environ.get("GEMINI_MODEL", "").strip()
+    if requested_model:
+        if requested_model not in free_models:
+            print("GEMINI_MODEL must be gemini-3.8-flash or gemini-3.5-flash-lite.", file=sys.stderr)
+            return 1
+        free_models = [requested_model] + [model for model in free_models if model != requested_model]
 
-    try:
-        script = generate_script(api_key, model)
-    except RuntimeError as error:
-        print(error, file=sys.stderr)
+    failures: list[str] = []
+    script = None
+    for model in free_models:
+        for key_name, api_key in api_keys:
+            try:
+                script = generate_script(api_key, model)
+                print(f"Gemini request succeeded with {model} using {key_name}.")
+                break
+            except RuntimeError as error:
+                message = str(error).replace(api_key, "[REDACTED]")
+                failures.append(f"{model} / {key_name}: {message}")
+                print(f"{model} / {key_name} failed: {message}", file=sys.stderr)
+                # Invalid model/request errors will not improve by rotating keys.
+                if "HTTP 400" in message or "HTTP 404" in message:
+                    break
+        if script:
+            break
+
+    if not script:
+        print("All configured free-tier Gemini model/key attempts failed.\\n" + "\\n".join(failures), file=sys.stderr)
         return 1
 
     timestamp = datetime.now(timezone.utc).strftime("%Y-%m-%d-%H%M%S-utc")
     output_path = Path("output") / f"{timestamp}-nepali-comedy-script.md"
     output_path.parent.mkdir(parents=True, exist_ok=True)
-    output_path.write_text(f"# Nepali Comedy Script\n\n{script}\n", encoding="utf-8")
+    output_path.write_text(f"# Nepali Comedy Script\\n\\n{script}\\n", encoding="utf-8")
     print(f"Generated script: {output_path}")
     return 0
-
 
 if __name__ == "__main__":
     raise SystemExit(main())
