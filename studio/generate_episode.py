@@ -303,6 +303,7 @@ def main():
     # Read one multiline GEMINI_KEYS repository secret containing lines like
     # GEMINI_API_KEY_1=AQ... through GEMINI_API_KEY_20=AQ...
     api_keys = []
+    seen_keys = set()
     bundled_keys = os.getenv("GEMINI_KEYS", "")
     for line_number, line in enumerate(bundled_keys.splitlines(), start=1):
         line = line.strip()
@@ -321,8 +322,9 @@ def main():
             print(f"Skipping out-of-range GEMINI_KEYS line {line_number}; key value is never displayed.")
             continue
         key = "".join(raw_key.split())
-        if key and key.isascii() and all(33 <= ord(ch) <= 126 for ch in key):
+        if key and key.isascii() and all(33 <= ord(ch) <= 126 for ch in key) and key not in seen_keys:
             api_keys.append((secret_name, key))
+            seen_keys.add(key)
         elif raw_key:
             print(f"Skipping {secret_name}: invalid characters; key value is never displayed.")
 
@@ -330,13 +332,15 @@ def main():
     for index in range(1, 21):
         raw_key = os.getenv(f"GEMINI_API_KEY_{index}", "")
         key = "".join(raw_key.split())
-        if key and key.isascii() and all(33 <= ord(ch) <= 126 for ch in key):
+        if key and key.isascii() and all(33 <= ord(ch) <= 126 for ch in key) and key not in seen_keys:
             api_keys.append((f"GEMINI_API_KEY_{index}", key))
+            seen_keys.add(key)
         elif raw_key:
             print(f"Skipping GEMINI_API_KEY_{index}: invalid characters; key value is never displayed.")
     legacy_key = "".join(os.getenv("GEMINI_API_KEY", "").split())
-    if legacy_key and legacy_key.isascii() and all(33 <= ord(ch) <= 126 for ch in legacy_key):
+    if legacy_key and legacy_key.isascii() and all(33 <= ord(ch) <= 126 for ch in legacy_key) and legacy_key not in seen_keys:
         api_keys.append(("GEMINI_API_KEY", legacy_key))
+        seen_keys.add(legacy_key)
     if not api_keys:
         sys.exit("No usable Gemini key found. Add one Repository secret named GEMINI_KEYS with numbered lines GEMINI_API_KEY_1=YOUR_KEY (or use individually named GEMINI_API_KEY_1 through _20 secrets).")
     # Free-tier-only model order. Do not silently switch to paid-only models.
@@ -388,7 +392,7 @@ def main():
         for secret_name, key in api_keys:
             try:
                 candidate_response = requests.post(
-                    url, headers={"x-goog-api-key": key}, json=payload, timeout=120
+                    url, headers={"x-goog-api-key": key}, json=payload, timeout=45
                 )
             except requests.RequestException as exc:
                 failures.append(f"{model} / {secret_name}: network error ({type(exc).__name__})")
