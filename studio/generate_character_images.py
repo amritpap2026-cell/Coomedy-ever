@@ -3,7 +3,7 @@
 from __future__ import annotations
 import argparse, base64, json, os, re, sys, time
 from pathlib import Path
-from google import genai
+import requests
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE_PATH = ROOT / "studio" / "characters" / "character_profiles.json"
@@ -78,7 +78,7 @@ def main() -> None:
 
     for index, character in enumerate(characters, start=1):
         character_id = character["character_id"]
-        target = OUT_DIR / f"{safe_id(character_id)}.jpg"
+        target = OUT_DIR / f"{safe_id(character_id)}.png"
         if target.exists() and not args.force:
             print(f"[{index}/{len(characters)}] SKIP existing: {target.name}")
             manifest["images"].append({"character_id": character_id, "name_ne": character["name_ne"], "file": target.name, "status": "existing"})
@@ -96,37 +96,92 @@ def main() -> None:
         )
         print(f"[{index}/{len(characters)}] GENERATING: {character_id} ({character['name_ne']})", flush=True)
         last_error = None
+        generated = False
+        endpoint = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        payload = {
+            "contents": [{"parts": [{"text": prompt}]}],
+            "generationConfig": {
+                "responseModalities": ["IMAGE"],
+                "imageConfig": {
+                    "aspectRatio": args.aspect_ratio,
+                    "imageSize": args.image_size,
+                },
+            },
+        }
+
+        # Use the documented generateContent image endpoint with a bounded
+        # network timeout so a stuck request cannot consume the full job limit.
         for key_name, key_value in api_keys:
-            try:
-                client = genai.Client(api_key=key_value)
-                result = client.interactions.create(
-                    model=model,
-                    input=prompt,
-                    response_format={
-                        "type": "image",
-                        "mime_type": "image/jpeg",
-                        "aspect_ratio": args.aspect_ratio,
-                        "image_size": args.image_size,
-                    },
-                )
-                output_image = getattr(result, "output_image", None)
-                image_data = getattr(output_image, "data", None) if output_image else None
-                if not image_data:
-                    raise RuntimeError("Nano Banana returned no output_image data.")
-                image_bytes = base64.b64decode(image_data)
-                if not image_bytes.startswith(b"\xff\xd8\xff"):
-                    raise RuntimeError("Returned image is not a valid JPEG.")
-                target.write_bytes(image_bytes)
-                manifest["images"].append({"character_id": character_id, "name_ne": character["name_ne"], "file": target.name, "status": "generated", "bytes": len(image_bytes), "key_slot": key_name})
-                print(f"[{index}/{len(characters)}] GENERATED: {target.name} using {key_name} ({len(image_bytes)} bytes)")
-                last_error = None
+            for attempt in range(1, 3):
+                try:
+                    response = requests.post(
+                        endpoint,
+                        headers={
+                            "x-goog-api-key": key_value,
+                            "Content-Type": "application/json",
+                        },
+                        json=payload,
+                        timeout=(20, 240),
+                    )
+                    if response.status_code >= 400:
+                        try:
+                            detail = response.json().get("error", {}).get("message", response.text)
+                        except ValueError:
+                            detail = response.text
+                        error_text = f"HTTP {response.status_code}: {detail}"
+                        last_error = RuntimeError(error_text)
+                        print(f"{key_name} attempt {attempt} failed for {character_id}: {error_text}", file=sys.stderr)
+                        # Quota is project-scoped; more keys from the same
+                        # project do not fix a zero or exhausted quota.
+                        if response.status_code in (400, 404, 429) or "quota" in str(detail).lower():
+                            break
+                        break
+
+                    result = response.json()
+                    parts = result.get("candidates", [{}])[0].get("content", {}).get("parts", [])
+                    image_data = None
+                    for part in parts:
+                        inline = part.get("inlineData") or part.get("inline_data") or {}
+                        if inline.get("data"):
+                            image_data = inline["data"]
+                            break
+                    if not image_data:
+                        raise RuntimeError("Gemini returned no inline image data.")
+                    image_bytes = base64.b64decode(image_data)
+                    if not image_bytes.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+                        raise RuntimeError("Gemini response was not a valid PNG image.")
+                    target.write_bytes(image_bytes)
+                    manifest["images"].append({
+                        "character_id": character_id,
+                        "name_ne": character["name_ne"],
+                        "file": target.name,
+                        "status": "generated",
+                        "bytes": len(image_bytes),
+                        "key_slot": key_name,
+                    })
+                    print(f"[{index}/{len(characters)}] GENERATED: {target.name} using {key_name} ({len(image_bytes)} bytes)", flush=True)
+                    generated = True
+                    last_error = None
+                    break
+                except requests.RequestException as exc:
+                    last_error = exc
+                    print(f"{key_name} network attempt {attempt} failed for {character_id}: {type(exc).__name__}: {exc}", file=sys.stderr)
+                    if attempt < 2:
+                        time.sleep(10 * attempt)
+                except (ValueError, RuntimeError) as exc:
+                    last_error = exc
+                    print(f"{key_name} failed for {character_id}: {exc}", file=sys.stderr)
+                    break
+            if generated:
                 break
-            except Exception as exc:
-                last_error = exc
-                print(f"{key_name} failed for {character_id}: {exc}", file=sys.stderr)
-                continue
-        if last_error:
-            sys.exit(f"Image generation failed for {character_id}: {last_error}")
+            if last_error and ("HTTP 400" in str(last_error) or "HTTP 404" in str(last_error) or "HTTP 429" in str(last_error) or "quota" in str(last_error).lower()):
+                break
+
+        if not generated:
+            sys.exit(
+                f"Image generation failed for {character_id}: {last_error}. "
+                "Check model availability and the Gemini project's image-generation quota."
+            )
 
     manifest_path = OUT_DIR / "manifest.json"
     manifest_path.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + chr(10), encoding="utf-8")
