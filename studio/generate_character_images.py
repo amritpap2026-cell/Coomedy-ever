@@ -134,9 +134,10 @@ def main() -> None:
                         error_text = f"HTTP {response.status_code}: {detail}"
                         last_error = RuntimeError(error_text)
                         print(f"{key_name} attempt {attempt} failed for {character_id}: {error_text}", file=sys.stderr)
-                        # Quota is project-scoped; more keys from the same
-                        # project do not fix a zero or exhausted quota.
-                        if response.status_code in (400, 404, 429) or "quota" in str(detail).lower():
+                        # A 429 may only exhaust this key project. Continue to
+                        # the next configured key; stop globally only for a
+                        # request/model error that will affect every key.
+                        if response.status_code in (400, 404):
                             break
                         break
 
@@ -184,7 +185,7 @@ def main() -> None:
                     break
             if generated:
                 break
-            if network_timeouts >= 2 or (last_error and ("HTTP 400" in str(last_error) or "HTTP 404" in str(last_error) or "HTTP 429" in str(last_error) or "quota" in str(last_error).lower())):
+            if network_timeouts >= 2 or (last_error and ("HTTP 400" in str(last_error) or "HTTP 404" in str(last_error))):
                 break
 
         if not generated:
