@@ -4,6 +4,8 @@ from __future__ import annotations
 import argparse, base64, json, os, re, sys, time
 from pathlib import Path
 import requests
+from io import BytesIO
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE_PATH = ROOT / "studio" / "characters" / "character_profiles.json"
@@ -52,7 +54,7 @@ def main() -> None:
     if not api_keys:
         sys.exit("No usable Gemini key found. Add one Repository secret named GEMINI_KEYS with lines GEMINI_API_KEY_1=YOUR_KEY (optionally _2 through _20).")
 
-    model = os.getenv("GEMINI_IMAGE_MODEL", "gemini-3.1-flash-image").strip()
+    model = os.getenv("GEMINI_IMAGE_MODEL", "gemini-nano-banana-2.1").strip()
     profiles = json.loads(PROFILE_PATH.read_text(encoding="utf-8"))
     characters = []
     for pairing_id, pairing in profiles.get("pairings", {}).items():
@@ -149,9 +151,12 @@ def main() -> None:
                     if not image_data:
                         raise RuntimeError("Gemini returned no inline image data.")
                     image_bytes = base64.b64decode(image_data)
-                    if not image_bytes.startswith(b"\x89PNG\r\n\x1a\n"):
-                        raise RuntimeError("Gemini response was not a valid PNG image.")
-                    target.write_bytes(image_bytes)
+                    try:
+                        with Image.open(BytesIO(image_bytes)) as generated_image:
+                            generated_image.convert("RGB").save(target, format="PNG", optimize=True)
+                    except Exception as image_error:
+                        raise RuntimeError(f"Gemini returned image data that Pillow could not decode: {image_error}") from image_error
+                    image_bytes = target.read_bytes()
                     manifest["images"].append({
                         "character_id": character_id,
                         "name_ne": character["name_ne"],
