@@ -1,171 +1,55 @@
-name: Generate 12 Nepali Comedy Character Images
+name: Publish Manually Created Character Images
 
 on:
   workflow_dispatch:
     inputs:
       character:
-        description: Generate all 12 or one character ID
+        description: Validate all uploaded portraits or one character ID
         required: true
         type: string
         default: all
-      image_size:
-        description: Image resolution (higher resolution costs more)
-        required: true
-        type: choice
-        options: [1K, 2K, 4K]
-        default: 2K
-      force:
-        description: Regenerate existing images
-        required: true
-        type: boolean
-        default: false
 
 permissions:
   contents: write
 
 jobs:
-  generate:
-    name: Generate ${{ matrix.character }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        character: ${{ fromJSON(inputs.character == 'all' && '["ama_sushila_01","chhoro_rohan_01","buba_hari_01","chhori_isha_01","shreeman_bikash_01","shreemati_mina_01","daju_samir_01","bahini_prakriti_01","sathi_nischal_01","sathi_ujjwal_01","child_son_aarav_01","child_daughter_aarohi_01"]' || format('["{0}"]', inputs.character)) }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - name: Install Google Gen AI SDK
-        run: pip install --upgrade requests pillow
-      - name: Generate this character's master portrait
-        env:
-          GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_1 }}
-          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
-          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
-          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
-          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
-          GEMINI_KEYS: ${{ secrets.GEMINI_KEYS }}
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_IMAGE_MODEL: gemini-nano-banana-2.1
-        run: |
-          ARGS=(--character "${{ matrix.character }}" --image-size "${{ inputs.image_size }}")
-          if [ "${{ inputs.force }}" = "true" ]; then ARGS+=(--force); fi
-          python studio/generate_character_images.py "${ARGS[@]}"
-      - name: Preserve this character's image as a workflow artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: character-image-${{ matrix.character }}-${{ github.run_id }}
-          path: studio/characters/generated/${{ matrix.character }}.png
-          if-no-files-found: error
-          retention-days: 90
-
   publish:
-    name: Save completed portraits to GitHub
-    needs: generate
-    if: ${{ always() && !cancelled() }}
+    name: Validate uploads and build character gallery
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - name: Check out repository
+        uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
           fetch-depth: 0
-      - name: Collect every successful character image
-        continue-on-error: true
-        uses: actions/download-artifact@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
         with:
-          pattern: character-image-*-${{ github.run_id }}
-          path: studio/characters/generated
-          merge-multiple: true
-      - name: Build the combined character gallery and manifest
-        env:
-          GEMINI_IMAGE_MODEL: gemini-nano-banana-2.1
-          IMAGE_SIZE: ${{ inputs.image_size }}
-        run: |
-          python - <<'PY'
-          import json
-          import os
-          import sys
-          from pathlib import Path
+          python-version: "3.12"
 
-          root = Path("studio/characters")
-          profiles = json.loads((root / "character_profiles.json").read_text(encoding="utf-8"))
-          characters = []
-          for pairing in profiles.get("pairings", {}).values():
-              for speaker in ("A", "B"):
-                  item = dict(pairing["characters"][speaker])
-                  item.setdefault("name_ne", item.get("name", item.get("character_id", speaker)))
-                  characters.append(item)
-          for item in profiles.get("supporting_characters", {}).values():
-              item = dict(item)
-              item.setdefault("name_ne", item.get("name", item.get("character_id", "पात्र")))
-              characters.append(item)
+      - name: Install image validation library
+        run: python -m pip install --upgrade pillow
 
-          output = root / "generated"
-          output.mkdir(parents=True, exist_ok=True)
-          available = []
-          for character in characters:
-              character_id = character["character_id"]
-              filename = f"{character_id}.png"
-              image_path = output / filename
-              if image_path.is_file() and image_path.stat().st_size > 3:
-                  available.append({
-                      "character_id": character_id,
-                      "name_ne": character["name_ne"],
-                      "file": filename,
-                      "status": "available",
-                      "bytes": image_path.stat().st_size
-                  })
+      - name: Validate uploaded portraits and build gallery
+        run: python studio/generate_character_images.py --character "${{ inputs.character }}"
 
-          if not available:
-              sys.exit("No character portraits were produced. Check the individual matrix job logs.")
-
-          manifest = {
-              "model": os.environ["GEMINI_IMAGE_MODEL"],
-              "image_size": os.environ["IMAGE_SIZE"],
-              "aspect_ratio": "3:4",
-              "images": available
-          }
-          (output / "manifest.json").write_text(
-              json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
-              encoding="utf-8"
-          )
-
-          lines = [
-              "# १२ स्थायी पात्र — Character Image Gallery",
-              "",
-              f"Model: {manifest['model']} | Resolution: {manifest['image_size']}",
-              "",
-              f"Available portraits: {len(available)} / 12",
-              ""
-          ]
-          for item in available:
-              lines.extend([
-                  f"## {item['name_ne']}",
-                  f"![{item['name_ne']}]({item['file']})",
-                  f"Character ID: `{item['character_id']}`",
-                  ""
-              ])
-          (output / "GALLERY.md").write_text("\n".join(lines), encoding="utf-8")
-          print(f"Prepared gallery with {len(available)} available portrait(s).")
-          PY
-      - name: Commit and push all completed portraits
+      - name: Commit gallery and manifest
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add studio/characters/generated/
           if git diff --cached --quiet; then
-            echo "No new portrait files to commit."
+            echo "No gallery changes to commit."
           else
-            git commit -m "Save generated Nepali comedy character portraits"
+            git commit -m "Publish manually uploaded character portraits"
             git push origin "HEAD:${GITHUB_REF_NAME}"
           fi
-      - name: Upload combined gallery
+
+      - name: Upload gallery artifact
         uses: actions/upload-artifact@v4
         with:
-          name: nepali-comedy-character-gallery-${{ github.run_id }}
+          name: manual-character-gallery-${{ github.run_id }}
           path: studio/characters/generated/
           if-no-files-found: error
           retention-days: 90
