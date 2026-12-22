@@ -62,7 +62,7 @@ def main() -> None:
 
     for character in characters:
         character_id = character["character_id"]
-        path = OUT_DIR / f"{character_id}.png"
+        path = OUT_DIR / character_id / "identity-master.png"
         if not path.is_file():
             missing.append(character_id)
             continue
@@ -78,7 +78,7 @@ def main() -> None:
             available.append({
                 "character_id": character_id,
                 "name_ne": character["name_ne"],
-                "file": path.name,
+                "file": f"{character_id}/identity-master.png",
                 "status": "available",
                 "width": width,
                 "height": height,
