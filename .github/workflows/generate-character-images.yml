@@ -39,7 +39,7 @@ jobs:
         with:
           python-version: '3.12'
       - name: Install Google Gen AI SDK
-        run: pip install --upgrade requests
+        run: pip install --upgrade requests pillow
       - name: Generate this character's master portrait
         env:
           GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_1 }}
@@ -49,7 +49,7 @@ jobs:
           GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
           GEMINI_KEYS: ${{ secrets.GEMINI_KEYS }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
-          GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image' }}
+          GEMINI_IMAGE_MODEL: gemini-nano-banana-2.1
         run: |
           ARGS=(--character "${{ matrix.character }}" --image-size "${{ inputs.image_size }}")
           if [ "${{ inputs.force }}" = "true" ]; then ARGS+=(--force); fi
@@ -81,7 +81,7 @@ jobs:
           merge-multiple: true
       - name: Build the combined character gallery and manifest
         env:
-          GEMINI_IMAGE_MODEL: ${{ vars.GEMINI_IMAGE_MODEL || 'gemini-3.1-flash-image' }}
+          GEMINI_IMAGE_MODEL: gemini-nano-banana-2.1
           IMAGE_SIZE: ${{ inputs.image_size }}
         run: |
           python - <<'PY'
